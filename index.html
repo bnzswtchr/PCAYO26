@@ -1,437 +1,324 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Target Pace Timer + Excel Log</title>
+<meta charset="utf-8">
+<title>QR Attendance</title>
+<meta name="claude:search" content="A QR code attendance and meal checker for events. Attendees are split into Zone 1, Zone 2 and Zone 3, each with a unique QR code. Scan to log attendance or meals, search a person to verify their log history, and export all dated logs to an Excel file.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #0f1115;
-    color: #f2f2f2;
-    display: flex;
-    justify-content: center;
-    padding: 24px 16px;
-  }
-  .card {
-    width: 100%;
-    max-width: 460px;
-    background: #1a1d24;
-    border-radius: 16px;
-    padding: 24px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-    transition: background 0.3s;
-  }
-  .card.overtime { background: #3a1414; }
-  h1 { font-size: 18px; margin: 0 0 4px 0; color: #ffffff; }
-  h2 { font-size: 14px; margin: 0 0 4px 0; color: #ffffff; }
-  p.sub { margin: 0 0 20px 0; font-size: 13px; color: #9aa0aa; }
-  p.small { font-size: 12px; color: #9aa0aa; margin: 0 0 4px 0; }
-  label { display: block; font-size: 13px; color: #c4c9d1; margin-bottom: 6px; margin-top: 14px; }
-  input {
-    width: 100%; padding: 12px 14px; border-radius: 10px;
-    border: 1px solid #2c313c; background: #12141a; color: #fff;
-    font-size: 16px; outline: none;
-  }
-  input:focus { border-color: #5b8cff; }
-  button.calc-btn {
-    width: 100%; margin-top: 20px; padding: 14px; border: none; border-radius: 10px;
-    background: #5b8cff; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
-  }
-  button.calc-btn:active { background: #4470e0; }
-  .error { color: #ff6b6b; font-size: 13px; margin-top: 10px; display: none; }
-  .results { margin-top: 22px; padding-top: 18px; border-top: 1px solid #2c313c; }
-  .stat { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; }
-  .stat .label { font-size: 13px; color: #9aa0aa; }
-  .stat .value { font-size: 16px; font-weight: 600; color: #ffffff; }
-  .stat .value.highlight { color: #7ba0ff; font-size: 20px; }
-  .hint { font-size: 12px; color: #6b7280; margin-top: 10px; }
-  .divider { margin: 24px 0 4px 0; padding-top: 18px; border-top: 1px solid #2c313c; }
-
-  .timer-display {
-    text-align: center;
-    font-size: 44px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    padding: 16px 0;
-    font-variant-numeric: tabular-nums;
-    color: #3ddc84;
-    transition: color 0.3s;
-  }
-  .timer-display.overtime {
-    color: #ff5252;
-    animation: pulse 1s ease-in-out infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.65; }
-  }
-  .timer-sign {
-    font-size: 22px;
-    vertical-align: middle;
-    margin-right: 4px;
-  }
-
-  .btn-row { display: flex; gap: 10px; margin-top: 16px; }
-  button.timer-btn { flex: 1; padding: 14px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
-  #startBtn { background: #3ddc84; color: #06210f; }
-  #startBtn:active { background: #2fc06e; }
-  #stopBtn { background: #ff6b6b; color: #2a0808; }
-  #stopBtn:active { background: #e85555; }
-  #resetBtn { background: #2c313c; color: #f2f2f2; }
-  #resetBtn:active { background: #3a4150; }
-  .status { text-align: center; font-size: 13px; color: #6b7280; margin-top: 14px; }
-  .status.ringing { color: #ff5252; font-weight: 700; }
-  .status.ontrack { color: #3ddc84; font-weight: 600; }
-  .disabled-note { font-size: 12px; color: #6b7280; margin-top: 6px; }
-
-  .log-btn-row { display: flex; gap: 10px; margin-top: 16px; }
-  button.log-btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-  #saveRunBtn { background: #5b8cff; color: #fff; }
-  #saveRunBtn:active { background: #4470e0; }
-  #exportBtn { background: #3ddc84; color: #06210f; }
-  #exportBtn:active { background: #2fc06e; }
-  #exportBtn:disabled { background: #2c313c; color: #6b7280; cursor: not-allowed; }
-  #clearLogBtn { background: #2c313c; color: #f2f2f2; }
-  #clearLogBtn:active { background: #3a4150; }
-
-  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
-  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #2c313c; }
-  th { color: #9aa0aa; font-weight: 600; }
-  td { color: #e5e7eb; }
-  .log-empty { font-size: 12px; color: #6b7280; margin-top: 10px; }
-  .log-wrap { max-height: 180px; overflow-y: auto; }
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#e2e2dc;--ac:#1d6fd6;--ok:#1a8a4a;--okbg:#e3f4ea;--bad:#c23b2e;--badbg:#fbe9e7;--wn:#9a6200;--wnbg:#fdf1d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#222220;--tx:#eeeeea;--mut:#9a9a94;--bd:#3a3a36;--ac:#5b9cf0;--ok:#4cc27d;--okbg:#17301f;--bad:#ef7a6e;--badbg:#3a1e1b;--wn:#f0b84a;--wnbg:#3a2e12}}
+:root[data-theme="dark"]{--bg:#171716;--card:#222220;--tx:#eeeeea;--mut:#9a9a94;--bd:#3a3a36;--ac:#5b9cf0;--ok:#4cc27d;--okbg:#17301f;--bad:#ef7a6e;--badbg:#3a1e1b;--wn:#f0b84a;--wnbg:#3a2e12}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:12px}
+.tabs,.modes{display:flex;gap:6px;margin-bottom:12px}
+.tabs button,.modes button{flex:1;padding:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-weight:600}
+.tabs button.on,.modes button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px}
+input[type=text],select{flex:1;min-width:0;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+select{flex:0 0 auto}
+button.pri{padding:11px 16px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600}
+button.sm{padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:14px}
+button.del{color:var(--bad)}
+.stats{display:flex;gap:16px}.stats div{flex:1}
+.big{font-size:26px;font-weight:700}
+.lab{color:var(--mut);font-size:13px}
+.zh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.zh b{font-size:17px}
+.att{display:flex;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--bd)}
+.att.first{border-top:0}
+.att .n{flex:1;min-width:0}
+.att .n b{display:block;overflow-wrap:anywhere}
+.att .n span{font-size:12px;color:var(--mut)}
+.pill{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--bd);color:var(--mut);white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.ml{background:var(--wnbg);color:var(--wn)}
+video{width:100%;border-radius:12px;background:#000;aspect-ratio:1/1;object-fit:cover}
+#msg{padding:12px;border-radius:10px;margin-top:10px;font-weight:600;display:none}
+#msg.ok{display:block;background:var(--okbg);color:var(--ok)}
+#msg.bad{display:block;background:var(--badbg);color:var(--bad)}
+#msg.wn{display:block;background:var(--wnbg);color:var(--wn)}
+.hide{display:none}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#modal.on{display:flex}
+#modal .box{background:#fff;color:#111;border-radius:16px;padding:20px;text-align:center;max-width:320px;width:100%}
+#modal svg{width:100%;height:auto;display:block;margin:10px 0}
+.empty{color:var(--mut);text-align:center;padding:12px 0}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.hit{display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;margin-top:6px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-top:1px solid var(--bd);white-space:nowrap}
+th{color:var(--mut);font-weight:600;border-top:0}
+@media print{body *{visibility:hidden}#modal .box,#modal .box *{visibility:visible}#modal{position:static;background:none;display:block}#modal .box{position:absolute;left:0;top:0;width:100%;max-width:none}.sm{display:none!important}}
 </style>
 </head>
 <body>
-<div class="card" id="card">
-  <h1>Target Pace Timer</h1>
-  <p class="sub">Calculate minutes needed for your target rate, then start the countdown. It runs down in green, and once time's up it flips to a rising red overtime counter.</p>
+<main>
+  <h1>QR Attendance</h1>
+  <div class="sub" id="today"></div>
+  <div class="tabs"><button id="t1" class="on">People</button><button id="t2">Scan</button><button id="t3">Verify</button></div>
 
-  <label for="sqft">Sqft to finish</label>
-  <input type="number" id="sqft" placeholder="e.g. 1405" inputmode="decimal">
-
-  <label for="targetRate">Target rate (sqft/hr)</label>
-  <input type="number" id="targetRate" value="3500" inputmode="decimal">
-
-  <button class="calc-btn" onclick="calculate()">Calculate</button>
-
-  <div class="error" id="error">Enter valid sqft and target rate (greater than 0).</div>
-
-  <div class="results" id="results" style="display:none;">
-    <div class="stat">
-      <span class="label">Time needed</span>
-      <span class="value highlight" id="timeNeeded">–</span>
+  <section id="p1">
+    <div class="card">
+      <div class="stats">
+        <div><div class="big" id="sPres">0/0</div><div class="lab">present today</div></div>
+        <div><div class="big" id="sMeal">0/0</div><div class="lab">meals taken today</div></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="pri" id="exp" style="flex:1">Export logs to Excel</button></div>
+      <div class="note" id="expnote"></div>
     </div>
-    <div class="stat">
-      <span class="label">In minutes</span>
-      <span class="value" id="timeMinutes">–</span>
+    <div class="card">
+      <div class="row"><input type="text" id="nm" placeholder="Attendee name" maxlength="80"><select id="zsel"><option>Zone 1</option><option>Zone 2</option><option>Zone 3</option></select><button class="pri" id="add">Add</button></div>
+      <div class="note" id="dbnote">Connecting to storage…</div>
     </div>
-    <div class="stat">
-      <span class="label">Required rate</span>
-      <span class="value" id="rateSqftMin">–</span>
+    <div id="zones"></div>
+  </section>
+
+  <section id="p2" class="hide">
+    <div class="modes"><button id="m1" class="on">Attendance</button><button id="m2">Meal</button></div>
+    <div class="card">
+      <video id="vid" playsinline muted></video>
+      <canvas id="cv" class="hide"></canvas>
+      <div class="row" style="margin-top:10px"><button class="pri" id="cam" style="flex:1">Start camera</button></div>
+      <div id="msg"></div>
+      <div class="note" id="camnote">If the camera is blocked here, type the code below instead.</div>
     </div>
-    <div class="hint" id="hint"></div>
-  </div>
+    <div class="card">
+      <div class="row"><input type="text" id="man" placeholder="Enter code manually" autocapitalize="characters"><button class="pri" id="go">Submit</button></div>
+    </div>
+  </section>
 
-  <div class="divider">
-    <h2>Countdown Timer</h2>
-    <p class="small">Calculate above to auto-load the countdown, or set it manually.</p>
-  </div>
+  <section id="p3" class="hide">
+    <div class="card">
+      <input type="text" id="q" placeholder="Search name or code" style="width:100%">
+      <div id="hits"></div>
+    </div>
+    <div class="card hide" id="detail"></div>
+  </section>
+</main>
 
-  <label for="alarmMins">Countdown target (minutes)</label>
-  <input type="number" id="alarmMins" placeholder="auto-filled from calculation" inputmode="decimal">
-  <div class="disabled-note" id="alarmNote"></div>
-
-  <div class="timer-display" id="display"><span class="timer-sign" id="timerSign"></span>00:00</div>
-
-  <div class="btn-row">
-    <button class="timer-btn" id="startBtn" onclick="startTimer()">Start</button>
-    <button class="timer-btn" id="stopBtn" onclick="stopTimer()">Stop</button>
-    <button class="timer-btn" id="resetBtn" onclick="resetTimer()">Reset</button>
-  </div>
-
-  <div class="status" id="status">Ready</div>
-
-  <div class="divider">
-    <h2>Session Log</h2>
-    <p class="small">Save each run, then export the whole log as an Excel file.</p>
-  </div>
-
-  <div class="log-btn-row">
-    <button class="log-btn" id="saveRunBtn" onclick="saveRun()">Save this run</button>
-    <button class="log-btn" id="exportBtn" onclick="exportToExcel()" disabled>Export to Excel</button>
-  </div>
-  <div class="log-btn-row">
-    <button class="log-btn" id="clearLogBtn" onclick="clearLog()">Clear log</button>
-  </div>
-
-  <div id="logEmpty" class="log-empty">No runs saved yet.</div>
-  <div class="log-wrap">
-    <table id="logTable" style="display:none;">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Sqft</th>
-          <th>Target/hr</th>
-          <th>Needed (min)</th>
-          <th>Actual (min)</th>
-          <th>Actual /hr</th>
-        </tr>
-      </thead>
-      <tbody id="logBody"></tbody>
-    </table>
-  </div>
-</div>
+<div id="modal"><div class="box">
+  <b id="mname"></b>
+  <div id="mqr"></div>
+  <div class="note" id="mcode" style="color:#555"></div>
+  <div class="row" style="margin-top:12px"><button class="sm" style="flex:1" id="mprint">Print</button><button class="sm" style="flex:1" id="mclose">Close</button></div>
+</div></div>
 
 <script>
-/* ---- Calculator ---- */
-let lastSqft = null;
-let lastTargetRate = null;
-let lastMinutesNeeded = null;
+(function(){
+var ZONES=["Zone 1","Zone 2","Zone 3"];
+var db=null,dl=null,ready=false,people=[],logs=[],stream=null,scanning=false,lastCode="",lastAt=0,mode="attendance",sel=null,confirmDel="";
+var local={attendees:{},logs:{}};
+try{var s0=localStorage.getItem("qa2");if(s0)local=JSON.parse(s0)}catch(e){}
+var $=function(i){return document.getElementById(i)};
+function pad(n){return("0"+n).slice(-2)}
+function dayKey(t){var d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function tm(t){return new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit"})}
+function dt(t){return new Date(t).toLocaleDateString([],{weekday:"short",year:"numeric",month:"short",day:"numeric"})}
+function typeName(t){return t==="meal"?"Meal":"Attendance"}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 
-function calculate() {
-  const sqft = parseFloat(document.getElementById('sqft').value);
-  const targetRate = parseFloat(document.getElementById('targetRate').value) || 3500;
-  const errorEl = document.getElementById('error');
-  const resultsEl = document.getElementById('results');
-
-  if (!sqft || sqft <= 0 || targetRate <= 0) {
-    errorEl.style.display = 'block';
-    resultsEl.style.display = 'none';
-    return;
-  }
-  errorEl.style.display = 'none';
-
-  const minutesNeeded = (sqft / targetRate) * 60;
-  const rateSqftMin = targetRate / 60;
-
-  const hrs = Math.floor(minutesNeeded / 60);
-  const remMins = (minutesNeeded % 60).toFixed(1);
-
-  let timeStr = '';
-  if (hrs > 0) timeStr += hrs + 'h ';
-  timeStr += remMins + 'm';
-
-  document.getElementById('timeNeeded').textContent = timeStr;
-  document.getElementById('timeMinutes').textContent = minutesNeeded.toFixed(1) + ' min';
-  document.getElementById('rateSqftMin').textContent = rateSqftMin.toFixed(1) + ' sqft/min';
-
-  document.getElementById('hint').textContent =
-    `To hit ${targetRate.toLocaleString()} sqft/hr, you need to finish ${sqft.toLocaleString()} sqft in ${minutesNeeded.toFixed(1)} minutes.`;
-
-  resultsEl.style.display = 'block';
-
-  lastSqft = sqft;
-  lastTargetRate = targetRate;
-  lastMinutesNeeded = minutesNeeded;
-
-  document.getElementById('alarmMins').value = minutesNeeded.toFixed(1);
-  document.getElementById('alarmNote').textContent =
-    `Countdown set to ${minutesNeeded.toFixed(1)} min — matches your target pace.`;
+/* storage: shared db when available, otherwise this browser's localStorage */
+function put(coll,id,data){
+  if(db)return db.doc(coll+"/"+id).set(data);
+  local[coll][id]=data;saveLocal();loadLocal();return Promise.resolve();
+}
+function del(coll,id){
+  if(db)return db.doc(coll+"/"+id).delete();
+  delete local[coll][id];saveLocal();loadLocal();return Promise.resolve();
+}
+function saveLocal(){try{localStorage.setItem("qa2",JSON.stringify(local))}catch(e){}}
+function loadLocal(){
+  people=Object.keys(local.attendees).map(function(k){var v=local.attendees[k];return{id:k,name:v.name,zone:v.zone}});
+  logs=Object.keys(local.logs).map(function(k){var v=local.logs[k];return{id:k,pid:v.pid,name:v.name,zone:v.zone,type:v.type,ts:v.ts,day:v.day}});
+  render();
 }
 
-/* ---- Countdown / Overtime Timer ---- */
-let elapsedSec = 0;        // total real seconds since Start (tracked internally for logging)
-let totalSeconds = 0;      // the countdown target, locked in when Start is pressed
-let intervalId = null;
-let alarmTriggered = false;
-let inOvertime = false;
-let audioCtx = null;
-
-function formatTime(sec) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+function status(){
+  var tdy=dayKey(Date.now()),pr={},ml={};
+  logs.forEach(function(l){if(l.day===tdy){(l.type==="meal"?ml:pr)[l.pid]=l.ts}});
+  return{pr:pr,ml:ml};
 }
 
-function updateDisplay() {
-  const displayEl = document.getElementById('display');
-  const signEl = document.getElementById('timerSign');
-  const remaining = totalSeconds - elapsedSec;
-
-  if (remaining >= 0) {
-    // Counting down, green
-    displayEl.classList.remove('overtime');
-    signEl.textContent = '';
-    displayEl.childNodes[displayEl.childNodes.length - 1].textContent = formatTime(remaining);
-    document.getElementById('status').textContent = intervalId ? 'Counting down...' : (elapsedSec > 0 ? 'Paused' : 'Ready');
-    document.getElementById('status').classList.remove('ringing');
-    if (elapsedSec > 0) document.getElementById('status').classList.add('ontrack');
-  } else {
-    // Overtime, counting up, red
-    const overtime = -remaining;
-    displayEl.classList.add('overtime');
-    signEl.textContent = '+';
-    displayEl.childNodes[displayEl.childNodes.length - 1].textContent = formatTime(overtime);
-    document.getElementById('status').classList.remove('ontrack');
-    document.getElementById('status').textContent = intervalId ? 'Overtime — past target' : 'Paused (overtime)';
-
-    if (!alarmTriggered) {
-      triggerAlarm();
-    }
-  }
-}
-
-function startTimer() {
-  if (intervalId) return;
-
-  if (totalSeconds === 0) {
-    const alarmMins = parseFloat(document.getElementById('alarmMins').value);
-    if (!alarmMins || alarmMins <= 0) {
-      alert('Enter a countdown target in minutes (or hit Calculate) before starting.');
-      return;
-    }
-    totalSeconds = Math.round(alarmMins * 60);
-  }
-
-  document.getElementById('status').classList.remove('ringing');
-  intervalId = setInterval(() => {
-    elapsedSec++;
-    updateDisplay();
-  }, 1000);
-  updateDisplay();
-}
-
-function stopTimer() {
-  if (intervalId) {
-    clearInterval(intervalId);
-    intervalId = null;
-    updateDisplay();
-  }
-}
-
-function resetTimer() {
-  stopTimer();
-  elapsedSec = 0;
-  totalSeconds = 0;
-  alarmTriggered = false;
-  document.getElementById('card').classList.remove('overtime');
-  document.getElementById('display').classList.remove('overtime');
-  document.getElementById('timerSign').textContent = '';
-  document.getElementById('status').classList.remove('ringing', 'ontrack');
-  document.getElementById('status').textContent = 'Ready';
-  document.getElementById('display').lastChild.textContent = '00:00';
-}
-
-function beep() {
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.type = 'sine';
-  osc.frequency.value = 880;
-  gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-  osc.start();
-  osc.stop(audioCtx.currentTime + 0.25);
-}
-
-function triggerAlarm() {
-  alarmTriggered = true;
-  document.getElementById('card').classList.add('overtime');
-  document.getElementById('status').textContent = 'ALARM — target time reached, now overtime';
-  document.getElementById('status').classList.add('ringing');
-  let beepCount = 0;
-  const beepInterval = setInterval(() => {
-    beep();
-    beepCount++;
-    if (beepCount >= 5) clearInterval(beepInterval);
-  }, 400);
-  if (navigator.vibrate) navigator.vibrate([200,100,200,100,200]);
-}
-
-/* ---- Session Log + Excel Export ---- */
-let sessionLog = [];
-
-function saveRun() {
-  const sqft = lastSqft || parseFloat(document.getElementById('sqft').value);
-  const targetRate = lastTargetRate || parseFloat(document.getElementById('targetRate').value) || 3500;
-
-  if (!sqft || sqft <= 0) {
-    alert('Enter a sqft amount and hit Calculate before saving a run.');
-    return;
-  }
-
-  const actualMinutes = elapsedSec / 60;
-  const actualRate = actualMinutes > 0 ? (sqft / actualMinutes) * 60 : null;
-
-  sessionLog.push({
-    n: sessionLog.length + 1,
-    date: new Date().toLocaleString(),
-    sqft: sqft,
-    targetRate: targetRate,
-    neededMinutes: lastMinutesNeeded ? Number(lastMinutesNeeded.toFixed(1)) : null,
-    actualMinutes: Number(actualMinutes.toFixed(1)),
-    actualRate: actualRate ? Math.round(actualRate) : null
+function render(){
+  $("today").textContent="Today: "+dt(Date.now());
+  var st=status(),np=0,nm=0;
+  people.forEach(function(p){if(st.pr[p.id])np++;if(st.ml[p.id])nm++});
+  $("sPres").textContent=np+"/"+people.length;$("sMeal").textContent=nm+"/"+people.length;
+  var box=$("zones");box.textContent="";
+  ZONES.forEach(function(z){
+    var list=people.filter(function(p){return p.zone===z}).sort(function(a,b){return a.name.localeCompare(b.name)});
+    var card=el("div","card"),h=el("div","zh");
+    h.appendChild(el("b","",z));
+    var zp=list.filter(function(p){return st.pr[p.id]}).length;
+    h.appendChild(el("span","lab",list.length+" people · "+zp+" present"));
+    card.appendChild(h);
+    if(!list.length)card.appendChild(el("div","empty","No one in "+z+" yet."));
+    list.forEach(function(p,i){
+      var r=el("div","att"+(i===0?" first":""));
+      var n=el("div","n");n.appendChild(el("b","",p.name));n.appendChild(el("span","","Code "+p.id));
+      r.appendChild(n);
+      r.appendChild(el("span","pill"+(st.pr[p.id]?" ok":""),st.pr[p.id]?"Present":"Absent"));
+      if(st.ml[p.id])r.appendChild(el("span","pill ml","Meal"));
+      var q=el("button","sm","QR");q.onclick=function(){openQr(p)};r.appendChild(q);
+      var d=el("button","sm del",confirmDel===p.id?"Sure?":"✕");d.setAttribute("aria-label","Delete "+p.name);
+      d.onclick=function(){
+        if(confirmDel===p.id){confirmDel="";del("attendees",p.id)}
+        else{confirmDel=p.id;render();setTimeout(function(){if(confirmDel===p.id){confirmDel="";render()}},2500)}
+      };
+      r.appendChild(d);card.appendChild(r);
+    });
+    box.appendChild(card);
   });
-
-  renderLog();
+  renderVerify();
 }
 
-function renderLog() {
-  const emptyEl = document.getElementById('logEmpty');
-  const tableEl = document.getElementById('logTable');
-  const bodyEl = document.getElementById('logBody');
-  const exportBtn = document.getElementById('exportBtn');
+function openQr(p){
+  $("mname").textContent=p.name+" · "+p.zone;
+  var q=qrcode(0,"M");q.addData(p.id);q.make();$("mqr").innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});
+  $("mcode").textContent="Code: "+p.id;$("modal").classList.add("on");
+}
+$("mclose").onclick=function(){$("modal").classList.remove("on")};
+$("mprint").onclick=function(){window.print()};
 
-  if (sessionLog.length === 0) {
-    emptyEl.style.display = 'block';
-    tableEl.style.display = 'none';
-    exportBtn.disabled = true;
-    return;
+function newId(){var a=new Uint8Array(5);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return pad(b.toString(16))}).join("").toUpperCase()}
+function addPerson(){
+  var v=$("nm").value.trim();if(!v||!ready)return;
+  put("attendees",newId(),{name:v,zone:$("zsel").value}).then(function(){$("nm").value=""}).catch(function(){$("dbnote").textContent="Couldn’t save. Only people with edit access can add attendees."});
+}
+$("add").onclick=addPerson;
+$("nm").addEventListener("keydown",function(e){if(e.key==="Enter")addPerson()});
+
+/* tabs */
+function show(n){
+  [1,2,3].forEach(function(i){$("p"+i).classList.toggle("hide",i!==n);$("t"+i).classList.toggle("on",i===n)});
+  if(n!==2)stopCam();
+}
+$("t1").onclick=function(){show(1)};$("t2").onclick=function(){show(2)};$("t3").onclick=function(){show(3)};
+function setMode(m){mode=m;$("m1").classList.toggle("on",m==="attendance");$("m2").classList.toggle("on",m==="meal");$("msg").className=""}
+$("m1").onclick=function(){setMode("attendance")};$("m2").onclick=function(){setMode("meal")};
+
+/* check-in / meal */
+function flash(k,t){var m=$("msg");m.className=k;m.textContent=t;try{navigator.vibrate&&navigator.vibrate(k==="ok"?60:[80,60,80])}catch(e){}}
+function record(code){
+  code=String(code||"").trim().toUpperCase();if(!code)return;
+  var p=people.filter(function(x){return x.id===code})[0];
+  if(!p){flash("bad","Unknown code");return}
+  var now=Date.now(),day=dayKey(now),id=p.id+"_"+mode+"_"+day;
+  var prev=logs.filter(function(l){return l.id===id})[0];
+  var label=mode==="meal"?"meal":"check-in";
+  if(prev){flash(mode==="meal"?"bad":"wn",p.name+" ("+p.zone+") already had "+(mode==="meal"?"their meal":"a check-in")+" today at "+tm(prev.ts));return}
+  put("logs",id,{pid:p.id,name:p.name,zone:p.zone,type:mode,ts:now,day:day})
+    .then(function(){flash("ok","✓ "+p.name+" ("+p.zone+") "+(mode==="meal"?"meal recorded":"checked in"))})
+    .catch(function(){flash("bad","Couldn’t save the "+label)});
+}
+$("go").onclick=function(){record($("man").value);$("man").value=""};
+$("man").addEventListener("keydown",function(e){if(e.key==="Enter"){record($("man").value);$("man").value=""}});
+
+function stopCam(){scanning=false;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$("cam").textContent="Start camera"}
+$("cam").onclick=function(){
+  if(stream){stopCam();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("camnote").textContent="Camera isn’t available here. Use manual entry.";return}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}).then(function(s){
+    stream=s;var v=$("vid");v.srcObject=s;v.play();scanning=true;$("cam").textContent="Stop camera";requestAnimationFrame(tick);
+  }).catch(function(){$("camnote").textContent="Camera blocked. Use manual entry, or allow camera access and try again."});
+};
+function tick(){
+  if(!scanning)return;
+  var v=$("vid");
+  if(v.readyState>=2&&v.videoWidth){
+    var c=$("cv"),x=c.getContext("2d",{willReadFrequently:true});
+    var w=Math.min(v.videoWidth,640),h=Math.round(v.videoHeight*w/v.videoWidth);
+    c.width=w;c.height=h;x.drawImage(v,0,0,w,h);
+    var r=jsQR(x.getImageData(0,0,w,h).data,w,h);
+    if(r&&r.data){var now=Date.now();if(r.data!==lastCode||now-lastAt>3000){lastCode=r.data;lastAt=now;record(r.data)}}
   }
-
-  emptyEl.style.display = 'none';
-  tableEl.style.display = 'table';
-  exportBtn.disabled = false;
-
-  bodyEl.innerHTML = sessionLog.map(r => `
-    <tr>
-      <td>${r.n}</td>
-      <td>${r.sqft.toLocaleString()}</td>
-      <td>${r.targetRate.toLocaleString()}</td>
-      <td>${r.neededMinutes ?? '–'}</td>
-      <td>${r.actualMinutes}</td>
-      <td>${r.actualRate ?? '–'}</td>
-    </tr>
-  `).join('');
+  requestAnimationFrame(tick);
 }
 
-function clearLog() {
-  sessionLog = [];
-  renderLog();
+/* verify */
+$("q").addEventListener("input",function(){sel=null;renderVerify()});
+function renderVerify(){
+  var q=$("q").value.trim().toLowerCase(),hits=$("hits"),det=$("detail");
+  hits.textContent="";
+  if(sel){
+    var p=people.filter(function(x){return x.id===sel})[0];
+    if(p){drawDetail(p);return}
+    sel=null;
+  }
+  det.classList.add("hide");
+  if(!q){hits.appendChild(el("div","note","Type a name or code to look up an attendee’s log history."));return}
+  var m=people.filter(function(p){return p.name.toLowerCase().indexOf(q)>-1||p.id.toLowerCase().indexOf(q)>-1}).slice(0,20);
+  if(!m.length){hits.appendChild(el("div","note","No match."));return}
+  m.forEach(function(p){
+    var b=el("button","hit");b.appendChild(el("b","",p.name));b.appendChild(el("span","lab",p.zone));
+    b.onclick=function(){sel=p.id;renderVerify()};hits.appendChild(b);
+  });
+}
+function drawDetail(p){
+  var det=$("detail");det.classList.remove("hide");det.textContent="";
+  var mine=logs.filter(function(l){return l.pid===p.id}).sort(function(a,b){return b.ts-a.ts});
+  var days={},meals=0;mine.forEach(function(l){if(l.type==="meal")meals++;else days[l.day]=1});
+  var h=el("div","zh");h.appendChild(el("b","",p.name));
+  var back=el("button","sm","Back to results");back.onclick=function(){sel=null;renderVerify()};h.appendChild(back);det.appendChild(h);
+  det.appendChild(el("div","lab",p.zone+" · Code "+p.id));
+  var st=el("div","stats");st.style.margin="10px 0";
+  var a=el("div");a.appendChild(el("div","big",String(Object.keys(days).length)));a.appendChild(el("div","lab","days attended"));
+  var b=el("div");b.appendChild(el("div","big",String(meals)));b.appendChild(el("div","lab","meals taken"));
+  st.appendChild(a);st.appendChild(b);det.appendChild(st);
+  if(!mine.length){det.appendChild(el("div","empty","No logs yet."));return}
+  var w=el("div","wrap"),t=el("table"),hd=el("tr");
+  ["Date","Time","Type"].forEach(function(x){hd.appendChild(el("th","",x))});t.appendChild(hd);
+  mine.forEach(function(l){var r=el("tr");r.appendChild(el("td","",dt(l.ts)));r.appendChild(el("td","",tm(l.ts)));r.appendChild(el("td","",typeName(l.type)));t.appendChild(r)});
+  w.appendChild(t);det.appendChild(w);
 }
 
-function exportToExcel() {
-  if (sessionLog.length === 0) return;
+/* excel export */
+$("exp").onclick=function(){
+  if(typeof XLSX==="undefined"){$("expnote").textContent="Excel library didn’t load.";return}
+  if(!dl){$("expnote").textContent="Downloads aren’t available in this view. Open the page from Claude on a browser or the app.";return}
+  var wb=XLSX.utils.book_new(),sorted=logs.slice().sort(function(a,b){return a.ts-b.ts});
+  var rows=[["Date","Time","Name","Zone","Type","Code"]];
+  sorted.forEach(function(l){rows.push([dayKey(l.ts),tm(l.ts),l.name,l.zone,typeName(l.type),l.pid])});
+  var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:12},{wch:12},{wch:26},{wch:9},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws,"Logs");
+  ZONES.forEach(function(z){
+    var r=[["Name","Code","Days attended","Meals taken","Last check-in"]];
+    people.filter(function(p){return p.zone===z}).sort(function(a,b){return a.name.localeCompare(b.name)}).forEach(function(p){
+      var d={},m=0,last=0;
+      logs.forEach(function(l){if(l.pid!==p.id)return;if(l.type==="meal")m++;else{d[l.day]=1;if(l.ts>last)last=l.ts}});
+      r.push([p.name,p.id,Object.keys(d).length,m,last?dayKey(last)+" "+tm(last):""]);
+    });
+    var s=XLSX.utils.aoa_to_sheet(r);s["!cols"]=[{wch:26},{wch:12},{wch:14},{wch:12},{wch:24}];
+    XLSX.utils.book_append_sheet(wb,s,z);
+  });
+  var out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  dl.save({filename:"attendance-"+dayKey(Date.now())+".xlsx",data:new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})})
+    .then(function(){$("expnote").textContent="Export ready."}).catch(function(e){$("expnote").textContent=(e&&e.code==="declined")?"Export cancelled.":"Couldn’t save the file."});
+};
 
-  const rows = sessionLog.map(r => ({
-    'Date/Time': r.date,
-    'Sqft': r.sqft,
-    'Target Rate (sqft/hr)': r.targetRate,
-    'Needed Minutes': r.neededMinutes,
-    'Actual Minutes': r.actualMinutes,
-    'Actual Rate (sqft/hr)': r.actualRate
-  }));
-
-  const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = [
-    { wch: 20 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 18 }
-  ];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Draft Sessions');
-
-  const filename = `draft-sessions-${new Date().toISOString().slice(0,10)}.xlsx`;
-  XLSX.writeFile(wb, filename);
-}
-
-renderLog();
+/* startup */
+var timer=setTimeout(function(){if(!ready){useLocal("Storage took too long, so data is kept in this browser only.")}},10000);
+function useLocal(msg){if(ready)return;ready=true;clearTimeout(timer);$("dbnote").textContent=msg;loadLocal()}
+claude.use("downloads").then(function(d){dl=d;if(!d)$("expnote").textContent="Excel export isn’t available in this view."}).catch(function(){});
+claude.use("db").then(function(d){
+  if(ready)return;
+  if(!d){useLocal("Not signed in to shared storage, so data is saved in this browser only.");return}
+  db=d;ready=true;clearTimeout(timer);$("dbnote").textContent="Saved automatically. Your data stays when you close the page.";
+  db.collection("attendees").onSnapshot(function(snap){people=snap.docs.map(function(s){var v=s.data();return{id:s.id,name:String(v.name||""),zone:ZONES.indexOf(v.zone)>-1?v.zone:"Zone 1"}});render()});
+  db.collection("logs").onSnapshot(function(snap){logs=snap.docs.map(function(s){var v=s.data();return{id:s.id,pid:v.pid,name:String(v.name||""),zone:v.zone,type:v.type,ts:v.ts,day:v.day}});render()});
+}).catch(function(){useLocal("Couldn’t reach shared storage, so data is saved in this browser only.")});
+render();
+})();
 </script>
 </body>
 </html>
