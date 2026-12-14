@@ -8,6 +8,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#e2e2dc;--ac:#1d6fd6;--ok:#1a8a4a;--okbg:#e3f4ea;--bad:#c23b2e;--badbg:#fbe9e7;--wn:#9a6200;--wnbg:#fdf1d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#222220;--tx:#eeeeea;--mut:#9a9a94;--bd:#3a3a36;--ac:#5b9cf0;--ok:#4cc27d;--okbg:#17301f;--bad:#ef7a6e;--badbg:#3a1e1b;--wn:#f0b84a;--wnbg:#3a2e12}}
@@ -399,14 +401,19 @@ $("theme").onclick=function(){applyTheme(effTheme()==="dark"?"light":"dark")};
 var curDay=dayKey(Date.now());setInterval(function(){var k=dayKey(Date.now());if(k!==curDay){curDay=k;render()}},20000);
 var timer=setTimeout(function(){if(!ready){useLocal("Storage took too long, so data is kept in this browser only.")}},10000);
 function useLocal(msg){if(ready)return;ready=true;clearTimeout(timer);$("dbnote").textContent=msg;loadLocal()}
-claude.use("downloads").then(function(d){dl=d;if(!d)$("expnote").textContent="Excel export isn’t available in this view."}).catch(function(){});
-claude.use("db").then(function(d){
-  if(ready)return;
-  if(!d){useLocal("Not signed in to shared storage, so data is saved in this browser only.");return}
-  db=d;ready=true;clearTimeout(timer);$("dbnote").textContent="Saved automatically. Your data stays when you close the page.";
-  db.collection("attendees").onSnapshot(function(snap){people=snap.docs.map(function(s){var v=s.data();return{id:s.id,name:String(v.name||""),zone:ZONES.indexOf(v.zone)>-1?v.zone:"Zone 1"}});render()});
-  db.collection("logs").onSnapshot(function(snap){logs=snap.docs.map(function(s){var v=s.data();return{id:s.id,pid:v.pid,name:String(v.name||""),zone:v.zone,type:v.type,ts:v.ts,day:v.day}});render()});
-}).catch(function(){useLocal("Couldn’t reach shared storage, so data is saved in this browser only.")});
+var FIREBASE_CONFIG={apiKey:"PASTE_API_KEY",authDomain:"PASTE_AUTH_DOMAIN",projectId:"PASTE_PROJECT_ID",appId:"PASTE_APP_ID"};
+dl={save:function(o){var a=document.createElement("a"),u=URL.createObjectURL(o.data);a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},1000);return Promise.resolve()}};
+(function(){
+  if(typeof firebase==="undefined"||FIREBASE_CONFIG.apiKey.indexOf("PASTE")===0){useLocal("Shared storage isn\u2019t set up yet, so data is saved in this browser only.");return}
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db=firebase.firestore();ready=true;clearTimeout(timer);
+    $("dbnote").textContent="Shared storage connected. Data is saved automatically and shared across devices.";
+    var onErr=function(e){$("dbnote").textContent="Storage error ("+(e&&e.code||"unknown")+"). Check your Firestore rules and config."};
+    db.collection("attendees").onSnapshot(function(snap){people=snap.docs.map(function(s){var v=s.data();return{id:s.id,name:String(v.name||""),zone:ZONES.indexOf(v.zone)>-1?v.zone:"Zone 1"}});render()},onErr);
+    db.collection("logs").onSnapshot(function(snap){logs=snap.docs.map(function(s){var v=s.data();return{id:s.id,pid:v.pid,name:String(v.name||""),zone:v.zone,type:v.type,ts:v.ts,day:v.day}});render()},onErr);
+  }catch(e){useLocal("Couldn\u2019t connect to shared storage, so data is saved in this browser only.")}
+})();
 render();
 })();
 </script>
