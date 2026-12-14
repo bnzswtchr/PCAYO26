@@ -401,7 +401,7 @@ $("theme").onclick=function(){applyTheme(effTheme()==="dark"?"light":"dark")};
 var curDay=dayKey(Date.now());setInterval(function(){var k=dayKey(Date.now());if(k!==curDay){curDay=k;render()}},20000);
 var timer=setTimeout(function(){if(!ready){useLocal("Storage took too long, so data is kept in this browser only.")}},10000);
 function useLocal(msg){if(ready)return;ready=true;clearTimeout(timer);$("dbnote").textContent=msg;loadLocal()}
-var FIREBASE_CONFIG={apiKey:"PASTE_API_KEY",authDomain:"PASTE_AUTH_DOMAIN",projectId:"PASTE_PROJECT_ID",appId:"PASTE_APP_ID"};
+var FIREBASE_CONFIG={apiKey:"AIzaSyB31yj-1cIaC-bdFnw6RBnMHmD6-j6ZMpI",authDomain:"pcayoattendance.firebaseapp.com",projectId:"pcayoattendance",storageBucket:"pcayoattendance.firebasestorage.app",messagingSenderId:"602800507093",appId:"1:602800507093:web:0bbc77a8fc6aa35ede7a5c"};
 dl={save:function(o){var a=document.createElement("a"),u=URL.createObjectURL(o.data);a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},1000);return Promise.resolve()}};
 (function(){
   if(typeof firebase==="undefined"||FIREBASE_CONFIG.apiKey.indexOf("PASTE")===0){useLocal("Shared storage isn\u2019t set up yet, so data is saved in this browser only.");return}
