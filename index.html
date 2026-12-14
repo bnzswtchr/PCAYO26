@@ -112,7 +112,7 @@ h1{font-size:26px}
     <div class="card">
       <video id="vid" playsinline muted></video>
       <canvas id="cv" class="hide"></canvas>
-      <div class="row" style="margin-top:10px"><button class="pri" id="cam" style="flex:1">Start camera</button></div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="cam" style="flex:1">Start camera</button><button class="sm" id="pic">Scan from photo</button><input type="file" id="picf" accept="image/*" capture="environment" class="hide"></div>
       <div id="msg"></div>
       <div class="note" id="camnote">If the camera is blocked here, type the code below instead.</div>
     </div>
@@ -222,7 +222,7 @@ function render(){
 
 function openQr(p){
   $("mname").textContent=p.name+" · "+p.zone;
-  var q=qrcode(0,"M");q.addData(p.id);q.make();$("mqr").innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});
+  var q=qrcode(0,"M");q.addData(p.id);q.make();$("mqr").innerHTML=q.createSvgTag({cellSize:6,margin:4,scalable:true});
   $("mcode").textContent="Code: "+p.id;$("modal").classList.add("on");
 }
 $("mclose").onclick=function(){$("modal").classList.remove("on")};
@@ -281,21 +281,44 @@ $("cam").onclick=function(){
   if(stream){stopCam();return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("camnote").textContent="Camera isn’t available here. Use manual entry.";return}
   navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}).then(function(s){
-    stream=s;var v=$("vid");v.srcObject=s;v.play();scanning=true;$("cam").textContent="Stop camera";requestAnimationFrame(tick);
+    stream=s;var v=$("vid");v.srcObject=s;v.play();scanning=true;$("cam").textContent="Stop camera";$("camnote").textContent="Camera on. Hold the QR steady, about 15–25 cm away, filling about half the frame.";requestAnimationFrame(tick);
   }).catch(function(){$("camnote").textContent="Camera blocked. Use manual entry, or allow camera access and try again."});
 };
+var det=null;try{if("BarcodeDetector" in window)det=new BarcodeDetector({formats:["qr_code"]})}catch(e){det=null}
+var busy=false,lastTry=0;
+function got(txt){var now=Date.now();if(txt&&(txt!==lastCode||now-lastAt>3000)){lastCode=txt;lastAt=now;record(txt)}}
+function viaJs(src,w,h){var r=jsQR(src,w,h,{inversionAttempts:"attemptBoth"});if(r&&r.data){got(r.data);return true}return false}
 function tick(){
   if(!scanning)return;
-  var v=$("vid");
-  if(v.readyState>=2&&v.videoWidth){
-    var c=$("cv"),x=c.getContext("2d",{willReadFrequently:true});
-    var w=Math.min(v.videoWidth,640),h=Math.round(v.videoHeight*w/v.videoWidth);
-    c.width=w;c.height=h;x.drawImage(v,0,0,w,h);
-    var r=jsQR(x.getImageData(0,0,w,h).data,w,h);
-    if(r&&r.data){var now=Date.now();if(r.data!==lastCode||now-lastAt>3000){lastCode=r.data;lastAt=now;record(r.data)}}
+  var v=$("vid"),now=Date.now();
+  if(!busy&&now-lastTry>150&&v.readyState>=2&&v.videoWidth){
+    lastTry=now;busy=true;
+    var frame=function(){
+      var c=$("cv"),x=c.getContext("2d",{willReadFrequently:true});
+      var w=Math.min(v.videoWidth,960),h=Math.round(v.videoHeight*w/v.videoWidth);
+      c.width=w;c.height=h;x.drawImage(v,0,0,w,h);
+      viaJs(x.getImageData(0,0,w,h).data,w,h);
+    };
+    if(det){det.detect(v).then(function(b){if(b&&b.length)got(b[0].rawValue);else frame();busy=false}).catch(function(){try{frame()}catch(e){}busy=false})}
+    else{try{frame()}catch(e){}busy=false}
   }
   requestAnimationFrame(tick);
 }
+$("pic").onclick=function(){$("picf").click()};
+$("picf").onchange=function(){
+  var f=this.files&&this.files[0];this.value="";if(!f)return;
+  var fr=new FileReader();
+  fr.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var c=$("cv"),x=c.getContext("2d",{willReadFrequently:true}),sc=Math.min(1,1280/Math.max(img.width,img.height));
+      c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);x.drawImage(img,0,0,c.width,c.height);
+      if(!viaJs(x.getImageData(0,0,c.width,c.height).data,c.width,c.height))flash("bad","No QR code found in that photo. Try again closer and in focus.");
+    };
+    img.src=fr.result;
+  };
+  fr.readAsDataURL(f);
+};
 
 /* verify */
 $("q").addEventListener("input",function(){sel=null;renderVerify()});
