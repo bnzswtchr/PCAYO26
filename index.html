@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>QR Attendance</title>
-<meta name="claude:search" content="A QR code attendance and meal checker for events. Attendees are split into Zone 1, Zone 2 and Zone 3, each with a unique QR code. Scan to log attendance or meals, search a person to verify their log history, and export all dated logs to an Excel file.">
+<title>PCAYO 26 SPORTS FEST</title>
+<meta name="claude:search" content="PCAYO 26 SPORTS FEST: a QR code attendance and meal checker for events. Attendees are split into Zone 1, Zone 2 and Zone 3, each with a unique QR code. Scan to log attendance or meals, search a person to verify their log history, and export all dated logs to an Excel file.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
@@ -23,7 +23,7 @@ h1{font-size:20px;margin:0 0 2px}
 .tabs button.on,.modes button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px}
-input[type=text],select{flex:1;min-width:0;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=text],input[type=password],select{flex:1;min-width:0;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
 select{flex:0 0 auto}
 button.pri{padding:11px 16px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600}
 button.sm{padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:14px}
@@ -40,7 +40,11 @@ button.del{color:var(--bad)}
 .att .n span{font-size:12px;color:var(--mut)}
 .pill{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--bd);color:var(--mut);white-space:nowrap}
 .pill.ok{background:var(--okbg);color:var(--ok)}
-.pill.ml{background:var(--wnbg);color:var(--wn)}
+.pill.s{background:var(--sb);color:var(--tx);display:inline-flex;align-items:center;gap:5px}.pill.s i{width:8px;height:8px;border-radius:50%;background:var(--sc);display:inline-block;flex:none}
+.pw{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:48%}
+.leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr)}
+.modes button{padding:10px 4px;font-size:13px}
 video{width:100%;border-radius:12px;background:#000;aspect-ratio:1/1;object-fit:cover}
 #msg{padding:12px;border-radius:10px;margin-top:10px;font-weight:600;display:none}
 #msg.ok{display:block;background:var(--okbg);color:var(--ok)}
@@ -58,21 +62,39 @@ video{width:100%;border-radius:12px;background:#000;aspect-ratio:1/1;object-fit:
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:7px 6px;border-top:1px solid var(--bd);white-space:nowrap}
 th{color:var(--mut);font-weight:600;border-top:0}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:2px}
+#lock{margin-top:12px}
+@media (min-width:900px){
+main{max-width:1100px;padding:24px}
+h1{font-size:26px}
+#p1:not(.hide){display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#p1 .card{margin-bottom:0}
+#zones{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+#scanwrap:not(.hide){display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#scanwrap>.modes,#scanwrap>#curmode,#scanwrap>#lock{grid-column:1/-1}
+#scanwrap>#lock{justify-self:start;margin-top:0}
+#scanwrap .card{margin-bottom:0}
+#scanwrap video{max-height:420px;aspect-ratio:4/3}
+#gate{max-width:440px}
+#p3:not(.hide){display:grid;grid-template-columns:1fr 1.4fr;gap:12px;align-items:start}
+#p3 .card{margin-bottom:0}
+.modes{grid-template-columns:repeat(6,1fr)}
+}
 @media print{body *{visibility:hidden}#modal .box,#modal .box *{visibility:visible}#modal{position:static;background:none;display:block}#modal .box{position:absolute;left:0;top:0;width:100%;max-width:none}.sm{display:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <h1>QR Attendance</h1>
+  <div class="hd"><h1>PCAYO 26 SPORTS FEST</h1><button class="sm" id="theme">Dark mode</button></div>
   <div class="sub" id="today"></div>
   <div class="tabs"><button id="t1" class="on">People</button><button id="t2">Scan</button><button id="t3">Verify</button></div>
 
   <section id="p1">
     <div class="card">
       <div class="stats">
-        <div><div class="big" id="sPres">0/0</div><div class="lab">present today</div></div>
-        <div><div class="big" id="sMeal">0/0</div><div class="lab">meals taken today</div></div>
+        <div><div class="big" id="sPres">0/0</div><div class="lab">attended today (any session) · resets at 12 AM</div></div>
       </div>
+      <div class="leg" id="leg"></div>
       <div class="row" style="margin-top:12px"><button class="pri" id="exp" style="flex:1">Export logs to Excel</button></div>
       <div class="note" id="expnote"></div>
     </div>
@@ -84,7 +106,9 @@ th{color:var(--mut);font-weight:600;border-top:0}
   </section>
 
   <section id="p2" class="hide">
-    <div class="modes"><button id="m1" class="on">Attendance</button><button id="m2">Meal</button></div>
+    <div class="card" id="gate"><b>Scanner locked</b><div class="note">Enter the password to open the scan options.</div><div class="row" style="margin-top:10px"><input type="password" id="pw" placeholder="Password" autocomplete="off"><button class="pri" id="unlock">Unlock</button></div><div class="note" id="pwerr" style="color:var(--bad)"></div></div>
+    <div id="scanwrap" class="hide">
+    <div class="modes" id="modes"></div><div class="note" id="curmode" style="margin:-4px 0 10px"></div>
     <div class="card">
       <video id="vid" playsinline muted></video>
       <canvas id="cv" class="hide"></canvas>
@@ -94,6 +118,8 @@ th{color:var(--mut);font-weight:600;border-top:0}
     </div>
     <div class="card">
       <div class="row"><input type="text" id="man" placeholder="Enter code manually" autocapitalize="characters"><button class="pri" id="go">Submit</button></div>
+    </div>
+    <button class="sm" id="lock">Lock scanner</button>
     </div>
   </section>
 
@@ -116,7 +142,15 @@ th{color:var(--mut);font-weight:600;border-top:0}
 <script>
 (function(){
 var ZONES=["Zone 1","Zone 2","Zone 3"];
-var db=null,dl=null,ready=false,people=[],logs=[],stream=null,scanning=false,lastCode="",lastAt=0,mode="attendance",sel=null,confirmDel="";
+var SESSIONS=[{key:"morning",label:"Morning worship",short:"Morning",kind:"attendance"},{key:"devotional",label:"Devotional",short:"Devotional",kind:"attendance"},{key:"evening",label:"Evening worship",short:"Evening",kind:"attendance"},{key:"breakfast",label:"Breakfast",short:"Breakfast",kind:"meal"},{key:"lunch",label:"Lunch",short:"Lunch",kind:"meal"},{key:"dinner",label:"Dinner",short:"Dinner",kind:"meal"}];
+var off=NaN;try{off=parseInt(localStorage.getItem("qaHue"),10)}catch(e){}
+if(isNaN(off)){off=Math.floor(Math.random()*360);try{localStorage.setItem("qaHue",String(off))}catch(e){}}
+SESSIONS.forEach(function(s,i){s.h=(off+i*60)%360});
+function sess(k){for(var i=0;i<SESSIONS.length;i++)if(SESSIONS[i].key===k)return SESSIONS[i];return k==="meal"?{key:k,label:"Meal",short:"Meal",kind:"meal",h:30}:{key:k,label:k==="attendance"?"Attendance":String(k),short:k==="attendance"?"Attendance":String(k),kind:"attendance",h:200}}
+function col(S,l){return "hsl("+S.h+",70%,"+(l||48)+"%)"}
+function tag(k,txt){var S=sess(k),e=el("span","pill s"),i=document.createElement("i");e.appendChild(i);e.appendChild(document.createTextNode(txt||S.short));e.style.setProperty("--sc",col(S));e.style.setProperty("--sb","hsla("+S.h+",70%,50%,.22)");return e}
+function attended(o){if(!o)return false;for(var k in o)if(sess(k).kind==="attendance")return true;return false}
+var db=null,dl=null,ready=false,people=[],logs=[],stream=null,scanning=false,lastCode="",lastAt=0,mode="morning",sel=null,confirmDel="";
 var local={attendees:{},logs:{}};
 try{var s0=localStorage.getItem("qa2");if(s0)local=JSON.parse(s0)}catch(e){}
 var $=function(i){return document.getElementById(i)};
@@ -124,7 +158,7 @@ function pad(n){return("0"+n).slice(-2)}
 function dayKey(t){var d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function tm(t){return new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit"})}
 function dt(t){return new Date(t).toLocaleDateString([],{weekday:"short",year:"numeric",month:"short",day:"numeric"})}
-function typeName(t){return t==="meal"?"Meal":"Attendance"}
+function typeName(t){return sess(t).label}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 
 /* storage: shared db when available, otherwise this browser's localStorage */
@@ -144,22 +178,24 @@ function loadLocal(){
 }
 
 function status(){
-  var tdy=dayKey(Date.now()),pr={},ml={};
-  logs.forEach(function(l){if(l.day===tdy){(l.type==="meal"?ml:pr)[l.pid]=l.ts}});
-  return{pr:pr,ml:ml};
+  var tdy=dayKey(Date.now()),by={};
+  logs.forEach(function(l){if(l.day===tdy){(by[l.pid]=by[l.pid]||{})[l.type]=l.ts}});
+  return by;
 }
 
 function render(){
   $("today").textContent="Today: "+dt(Date.now());
-  var st=status(),np=0,nm=0;
-  people.forEach(function(p){if(st.pr[p.id])np++;if(st.ml[p.id])nm++});
-  $("sPres").textContent=np+"/"+people.length;$("sMeal").textContent=nm+"/"+people.length;
+  var st=status(),np=0;
+  people.forEach(function(p){if(attended(st[p.id]))np++});
+  $("sPres").textContent=np+"/"+people.length;
+  var lg=$("leg");lg.textContent="";
+  SESSIONS.forEach(function(S){var c=0;people.forEach(function(p){if(st[p.id]&&st[p.id][S.key])c++});lg.appendChild(tag(S.key,S.short+" "+c+"/"+people.length))});
   var box=$("zones");box.textContent="";
   ZONES.forEach(function(z){
     var list=people.filter(function(p){return p.zone===z}).sort(function(a,b){return a.name.localeCompare(b.name)});
     var card=el("div","card"),h=el("div","zh");
     h.appendChild(el("b","",z));
-    var zp=list.filter(function(p){return st.pr[p.id]}).length;
+    var zp=list.filter(function(p){return attended(st[p.id])}).length;
     h.appendChild(el("span","lab",list.length+" people · "+zp+" present"));
     card.appendChild(h);
     if(!list.length)card.appendChild(el("div","empty","No one in "+z+" yet."));
@@ -167,8 +203,10 @@ function render(){
       var r=el("div","att"+(i===0?" first":""));
       var n=el("div","n");n.appendChild(el("b","",p.name));n.appendChild(el("span","","Code "+p.id));
       r.appendChild(n);
-      r.appendChild(el("span","pill"+(st.pr[p.id]?" ok":""),st.pr[p.id]?"Present":"Absent"));
-      if(st.ml[p.id])r.appendChild(el("span","pill ml","Meal"));
+      var pw=el("div","pw"),done=0;
+      SESSIONS.forEach(function(S){if(st[p.id]&&st[p.id][S.key]){done++;pw.appendChild(tag(S.key))}});
+      if(!done)pw.appendChild(el("span","pill","None today"));
+      r.appendChild(pw);
       var q=el("button","sm","QR");q.onclick=function(){openQr(p)};r.appendChild(q);
       var d=el("button","sm del",confirmDel===p.id?"Sure?":"✕");d.setAttribute("aria-label","Delete "+p.name);
       d.onclick=function(){
@@ -204,8 +242,22 @@ function show(n){
   if(n!==2)stopCam();
 }
 $("t1").onclick=function(){show(1)};$("t2").onclick=function(){show(2)};$("t3").onclick=function(){show(3)};
-function setMode(m){mode=m;$("m1").classList.toggle("on",m==="attendance");$("m2").classList.toggle("on",m==="meal");$("msg").className=""}
-$("m1").onclick=function(){setMode("attendance")};$("m2").onclick=function(){setMode("meal")};
+function buildModes(){var m=$("modes");m.textContent="";SESSIONS.forEach(function(S){var b=el("button","",S.label);b.id="mode_"+S.key;b.onclick=function(){setMode(S.key)};m.appendChild(b)});setMode(mode)}
+function setMode(k){mode=k;SESSIONS.forEach(function(S){var b=$("mode_"+S.key),on=S.key===k;b.style.background=on?col(S,36):"";b.style.borderColor=on?col(S,36):"";b.style.color=on?"#fff":""});var S=sess(k);$("curmode").textContent="Scanning for: "+S.label+" ("+(S.kind==="meal"?"meal":"attendance")+")";$("msg").className=""}
+buildModes();
+
+/* scanner password (checked against a hash) */
+var PWH="9308fc65803d54643be85f32387614c860eedf9c51ce796e7359189c28130c60";
+function sha(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return pad(x.toString(16))}).join("")})}
+function setLocked(l){$("gate").classList.toggle("hide",!l);$("scanwrap").classList.toggle("hide",l);if(l)stopCam()}
+function tryUnlock(){
+  var v=$("pw").value;if(!v)return;
+  if(!(window.crypto&&crypto.subtle)){$("pwerr").textContent="Password check isn’t available in this browser.";return}
+  sha(v).then(function(h){if(h===PWH){$("pw").value="";$("pwerr").textContent="";setLocked(false)}else{$("pwerr").textContent="Wrong password";$("pw").value=""}});
+}
+$("unlock").onclick=tryUnlock;
+$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")tryUnlock()});
+$("lock").onclick=function(){setLocked(true)};
 
 /* check-in / meal */
 function flash(k,t){var m=$("msg");m.className=k;m.textContent=t;try{navigator.vibrate&&navigator.vibrate(k==="ok"?60:[80,60,80])}catch(e){}}
@@ -215,11 +267,11 @@ function record(code){
   if(!p){flash("bad","Unknown code");return}
   var now=Date.now(),day=dayKey(now),id=p.id+"_"+mode+"_"+day;
   var prev=logs.filter(function(l){return l.id===id})[0];
-  var label=mode==="meal"?"meal":"check-in";
-  if(prev){flash(mode==="meal"?"bad":"wn",p.name+" ("+p.zone+") already had "+(mode==="meal"?"their meal":"a check-in")+" today at "+tm(prev.ts));return}
+  var S=sess(mode);
+  if(prev){flash(S.kind==="meal"?"bad":"wn",p.name+" ("+p.zone+") already logged for "+S.label+" today at "+tm(prev.ts));return}
   put("logs",id,{pid:p.id,name:p.name,zone:p.zone,type:mode,ts:now,day:day})
-    .then(function(){flash("ok","✓ "+p.name+" ("+p.zone+") "+(mode==="meal"?"meal recorded":"checked in"))})
-    .catch(function(){flash("bad","Couldn’t save the "+label)});
+    .then(function(){flash("ok","✓ "+p.name+" ("+p.zone+") · "+S.label+(S.kind==="meal"?" meal recorded":" attendance recorded"))})
+    .catch(function(){flash("bad","Couldn’t save the log")});
 }
 $("go").onclick=function(){record($("man").value);$("man").value=""};
 $("man").addEventListener("keydown",function(e){if(e.key==="Enter"){record($("man").value);$("man").value=""}});
@@ -267,7 +319,7 @@ function renderVerify(){
 function drawDetail(p){
   var det=$("detail");det.classList.remove("hide");det.textContent="";
   var mine=logs.filter(function(l){return l.pid===p.id}).sort(function(a,b){return b.ts-a.ts});
-  var days={},meals=0;mine.forEach(function(l){if(l.type==="meal")meals++;else days[l.day]=1});
+  var days={},meals=0;mine.forEach(function(l){if(sess(l.type).kind==="meal")meals++;else days[l.day]=1});
   var h=el("div","zh");h.appendChild(el("b","",p.name));
   var back=el("button","sm","Back to results");back.onclick=function(){sel=null;renderVerify()};h.appendChild(back);det.appendChild(h);
   det.appendChild(el("div","lab",p.zone+" · Code "+p.id));
@@ -278,7 +330,7 @@ function drawDetail(p){
   if(!mine.length){det.appendChild(el("div","empty","No logs yet."));return}
   var w=el("div","wrap"),t=el("table"),hd=el("tr");
   ["Date","Time","Type"].forEach(function(x){hd.appendChild(el("th","",x))});t.appendChild(hd);
-  mine.forEach(function(l){var r=el("tr");r.appendChild(el("td","",dt(l.ts)));r.appendChild(el("td","",tm(l.ts)));r.appendChild(el("td","",typeName(l.type)));t.appendChild(r)});
+  mine.forEach(function(l){var r=el("tr");r.appendChild(el("td","",dt(l.ts)));r.appendChild(el("td","",tm(l.ts)));var td=el("td");td.appendChild(tag(l.type,typeName(l.type)));r.appendChild(td);t.appendChild(r)});
   w.appendChild(t);det.appendChild(w);
 }
 
@@ -286,27 +338,42 @@ function drawDetail(p){
 $("exp").onclick=function(){
   if(typeof XLSX==="undefined"){$("expnote").textContent="Excel library didn’t load.";return}
   if(!dl){$("expnote").textContent="Downloads aren’t available in this view. Open the page from Claude on a browser or the app.";return}
-  var wb=XLSX.utils.book_new(),sorted=logs.slice().sort(function(a,b){return a.ts-b.ts});
-  var rows=[["Date","Time","Name","Zone","Type","Code"]];
-  sorted.forEach(function(l){rows.push([dayKey(l.ts),tm(l.ts),l.name,l.zone,typeName(l.type),l.pid])});
-  var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:12},{wch:12},{wch:26},{wch:9},{wch:12},{wch:12}];
-  XLSX.utils.book_append_sheet(wb,ws,"Logs");
-  ZONES.forEach(function(z){
-    var r=[["Name","Code","Days attended","Meals taken","Last check-in"]];
-    people.filter(function(p){return p.zone===z}).sort(function(a,b){return a.name.localeCompare(b.name)}).forEach(function(p){
-      var d={},m=0,last=0;
-      logs.forEach(function(l){if(l.pid!==p.id)return;if(l.type==="meal")m++;else{d[l.day]=1;if(l.ts>last)last=l.ts}});
-      r.push([p.name,p.id,Object.keys(d).length,m,last?dayKey(last)+" "+tm(last):""]);
+  var wb=XLSX.utils.book_new(),sorted=logs.slice().sort(function(a,b){return a.name.localeCompare(b.name,undefined,{sensitivity:"base"})||a.ts-b.ts});
+  function addSheet(rows,w,name){var s=XLSX.utils.aoa_to_sheet(rows);s["!cols"]=w.map(function(x){return{wch:x}});if(s["!ref"])s["!autofilter"]={ref:s["!ref"]};XLSX.utils.book_append_sheet(wb,s,name)}
+  var rows=[["Date","Time","Name","Zone","Session","Category","Code"]];
+  sorted.forEach(function(l){var S=sess(l.type);rows.push([dayKey(l.ts),tm(l.ts),l.name,l.zone,S.label,S.kind==="meal"?"Meal":"Attendance",l.pid])});
+  addSheet(rows,[12,12,26,9,18,12,12],"Logs");
+  var head=["Name","Zone","Code"].concat(SESSIONS.map(function(s){return s.label+" (count)"}),["Days attended","Meals taken","First log","Last log"]);
+  function attRows(list){
+    var r=[head];
+    list.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).forEach(function(p){
+      var c={},d={},m=0,f=0,la=0;
+      logs.forEach(function(l){if(l.pid!==p.id)return;var S=sess(l.type);c[l.type]=(c[l.type]||0)+1;if(S.kind==="meal")m++;else d[l.day]=1;if(!f||l.ts<f)f=l.ts;if(l.ts>la)la=l.ts});
+      r.push([p.name,p.zone,p.id].concat(SESSIONS.map(function(s){return c[s.key]||0}),[Object.keys(d).length,m,f?dayKey(f)+" "+tm(f):"",la?dayKey(la)+" "+tm(la):""]));
     });
-    var s=XLSX.utils.aoa_to_sheet(r);s["!cols"]=[{wch:26},{wch:12},{wch:14},{wch:12},{wch:24}];
-    XLSX.utils.book_append_sheet(wb,s,z);
-  });
+    return r;
+  }
+  var aw=[26,9,12,20,14,20,12,12,12,14,12,22,22];
+  addSheet(attRows(people),aw,"Attendees");
+  var idx={},days={};logs.forEach(function(l){idx[l.day+"|"+l.pid+"|"+l.type]=l.ts;days[l.day]=1});
+  var dr=[["Date","Name","Zone","Code"].concat(SESSIONS.map(function(s){return s.label}))];
+  var ppl=people.slice().sort(function(a,b){return a.name.localeCompare(b.name,undefined,{sensitivity:"base"})});
+  var dys=Object.keys(days).sort();
+  ppl.forEach(function(p){dys.forEach(function(dy){dr.push([dy,p.name,p.zone,p.id].concat(SESSIONS.map(function(s){var t=idx[dy+"|"+p.id+"|"+s.key];return t?tm(t):""})))})});
+  addSheet(dr,[12,26,9,12,16,14,16,12,12,12],"Daily Detail");
+  ZONES.forEach(function(z){addSheet(attRows(people.filter(function(p){return p.zone===z})),aw,z)});
   var out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
   dl.save({filename:"attendance-"+dayKey(Date.now())+".xlsx",data:new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})})
     .then(function(){$("expnote").textContent="Export ready."}).catch(function(e){$("expnote").textContent=(e&&e.code==="declined")?"Export cancelled.":"Couldn’t save the file."});
 };
 
 /* startup */
+function effTheme(){var t=document.documentElement.getAttribute("data-theme");if(t)return t;return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
+function applyTheme(t){document.documentElement.setAttribute("data-theme",t);$("theme").textContent=t==="dark"?"☀️ Day mode":"🌙 Dark mode";try{localStorage.setItem("qaTheme",t)}catch(e){}}
+var th0=null;try{th0=localStorage.getItem("qaTheme")}catch(e){}
+applyTheme(th0==="light"||th0==="dark"?th0:effTheme());
+$("theme").onclick=function(){applyTheme(effTheme()==="dark"?"light":"dark")};
+var curDay=dayKey(Date.now());setInterval(function(){var k=dayKey(Date.now());if(k!==curDay){curDay=k;render()}},20000);
 var timer=setTimeout(function(){if(!ready){useLocal("Storage took too long, so data is kept in this browser only.")}},10000);
 function useLocal(msg){if(ready)return;ready=true;clearTimeout(timer);$("dbnote").textContent=msg;loadLocal()}
 claude.use("downloads").then(function(d){dl=d;if(!d)$("expnote").textContent="Excel export isn’t available in this view."}).catch(function(){});
