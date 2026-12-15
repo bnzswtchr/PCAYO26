@@ -538,6 +538,17 @@ function buildReport(day,zone){
   var hrs=[];for(var h=0;h<24;h++)hrs.push(0);
   V.forEach(function(l){hrs[new Date(l.ts).getHours()]++});
   R.hours=[];hrs.forEach(function(c,h){if(c)R.hours.push([pad(h)+":00 - "+pad(h)+":59",c,pct(c,V.length)])});
+  R.events=SESSIONS.filter(function(S){return S.dir==="in"}).map(function(S){
+    var inK=S.act+"_in",outK=S.act+"_out",ni=0,no=0,absIn=[],noOut=[];
+    P.slice().sort(byName).forEach(function(p){
+      var o=by[p.id]||{};
+      if(o[inK])ni++;if(o[outK])no++;
+      if(!o[inK]&&!o[outK])absIn.push([p.name,p.zone,p.id]);
+      if(o[inK]&&!o[outK])noOut.push([p.name,p.zone,p.id]);
+    });
+    return{label:S.label.replace(/ In$/,""),ni:ni,no:no,absIn:absIn,noOut:noOut,none:(ni+no===0)};
+  });
+  R.events.forEach(function(e){if(!e.none)R.summary.push(["Absent from "+e.label,e.absIn.length+" of "+N])});
   R.absentRows=absentList.map(function(p){return[p.name,p.zone,p.id]});
   R.voidRows=X.map(function(l){return[l.name,l.zone,sess(l.type).label,tm(l.ts),l.voidAt?tm(l.voidAt):"-"]});
   R.logRows=L.map(function(l){return[tm(l.ts),l.name,l.zone,sess(l.type).label,l.void?"VOID":"Valid"]});
@@ -577,7 +588,12 @@ function renderReport(){
     if(rows.length)d.appendChild(mkTable(head,rows));else d.appendChild(el("div","note","None."));
     box.appendChild(d);
   }
-  det("Absent members",T_ABS,R.absentRows);
+  R.events.forEach(function(e){
+    if(e.none){det("Absent from "+e.label+" (no scans recorded yet)",T_ABS,[]);return}
+    det("Absent from "+e.label,T_ABS,e.absIn);
+    det("Scanned In but no Out: "+e.label,T_ABS,e.noOut);
+  });
+  det("Absent members (whole day)",T_ABS,R.absentRows);
   det("Voided scans",T_VOID,R.voidRows);
 }
 $("rday").value=dayKey(Date.now());
@@ -596,18 +612,23 @@ function drawReport(doc,R){
   doc.text(longDay(R.day),40,84);
   doc.text("Generated "+new Date().toLocaleString(),W-40,84,{align:"right"});
   doc.autoTable({startY:96,head:[["Summary",""]],body:R.summary.map(function(r){return[String(r[0]),String(r[1])]}),styles:{fontSize:9},headStyles:{fillColor:[90,60,160]},columnStyles:{0:{cellWidth:230,fontStyle:"bold"}},margin:{left:40,right:40}});
-  function sec(title,head,rows){
+  function sec(title,head,rows,msg){
     var y=doc.lastAutoTable.finalY+22;
     if(y>760){doc.addPage();y=50}
     doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(title,40,y);
-    if(!rows.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("None",40,y+16);doc.lastAutoTable={finalY:y+8};return}
+    if(!rows.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(msg||"None",40,y+16);doc.lastAutoTable={finalY:y+8};return}
     doc.autoTable({startY:y+6,head:[head],body:rows.map(function(r){return r.map(String)}),styles:{fontSize:9},headStyles:{fillColor:[90,60,160]},margin:{left:40,right:40}});
   }
+  R.events.forEach(function(e){
+    if(e.none){sec("Absent from "+e.label,T_ABS,[],"No scans recorded for this event (not held yet, or nobody scanned).");return}
+    sec("Absent from "+e.label+" ("+e.absIn.length+" of "+R.N+")",T_ABS,e.absIn);
+    sec("Scanned In but no Out: "+e.label+" ("+e.noOut.length+")",T_ABS,e.noOut);
+  });
   sec("Attendance by zone",T_ZONE,R.zones);
   sec("Scans by option",T_SESS,R.sessions);
   sec("In / Out check by activity",T_ACT,R.acts);
   sec("Scans per hour",T_HOUR,R.hours);
-  sec("Absent members",T_ABS,R.absentRows);
+  sec("Absent members (whole day)",T_ABS,R.absentRows);
   sec("Voided scans",T_VOID,R.voidRows);
   sec("Full scan log",T_LOG,R.logRows);
 }
